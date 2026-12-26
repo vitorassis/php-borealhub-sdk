@@ -10,7 +10,7 @@ namespace Boreal;
 final class Http
 {
     private const TOKEN = '/^boreal_[0-9a-f]{96}\z/';
-    private const APIS = ['hub', 'dispara', 'gostei', 'vazei'];
+    private const APIS = ['hub', 'dispara', 'gostei', 'vazei', 'armazem', 'chama'];
     private const TENTATIVAS_EXTRAS = 2;
     private const CODIFICACAO = JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION;
 

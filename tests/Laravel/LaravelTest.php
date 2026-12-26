@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Boreal\Tests\Laravel;
 
+use Boreal\BorealArmazem;
+use Boreal\BorealChama;
 use Boreal\BorealDispara;
 use Boreal\BorealErro;
 use Boreal\BorealHub;
@@ -191,6 +193,25 @@ final class LaravelTest extends TestCase
         $this->app->make(Boreal::class)->hub();
     }
 
+    public function test_armazem_e_chama_entregam_clientes_com_transporte_laravel(): void
+    {
+        $boreal = $this->app->make(Boreal::class);
+        self::assertInstanceOf(BorealArmazem::class, $boreal->armazem(self::TOKEN_LICENCA));
+        self::assertInstanceOf(BorealChama::class, $boreal->chama(self::TOKEN_LICENCA));
+    }
+
+    public function test_armazem_e_chama_usam_o_transporte_laravel_e_o_ambiente(): void
+    {
+        Http::fake(['*' => Http::response(['ok' => true], 200)]);
+
+        $this->app->make(Boreal::class)->armazem(self::TOKEN_LICENCA)->lojas();
+        $this->app->make(Boreal::class)->chama(self::TOKEN_LICENCA)->contato('c-1');
+
+        Http::assertSent(static fn (RequisicaoHttp $r): bool => $r->url() === 'https://api.armazem.hom.boreal-apps.com/v1/lojas'
+            && $r->toPsrRequest()->getHeaderLine('Authorization') === 'Bearer ' . self::TOKEN_LICENCA);
+        Http::assertSent(static fn (RequisicaoHttp $r): bool => $r->url() === 'https://api.chama.hom.boreal-apps.com/v1/contatos/c-1');
+    }
+
     public function test_http_fake_intercepta_o_cliente_criado_antes_do_fake(): void
     {
         // O cliente é criado antes do fake: o transporte precisa ler o Http no momento do envio.
@@ -307,7 +328,13 @@ final class LaravelTest extends TestCase
     public function test_token_da_conta_nao_aparece_em_despejos(): void
     {
         $boreal = $this->app->make(Boreal::class);
-        $saidas = [$this->despejoVarDumper($boreal), $this->despejoNativo($boreal), $this->despejoVarDumper($boreal->dispara(self::TOKEN_LICENCA))];
+        $saidas = [
+            $this->despejoVarDumper($boreal),
+            $this->despejoNativo($boreal),
+            $this->despejoVarDumper($boreal->dispara(self::TOKEN_LICENCA)),
+            $this->despejoVarDumper($boreal->armazem(self::TOKEN_LICENCA)),
+            $this->despejoVarDumper($boreal->chama(self::TOKEN_LICENCA)),
+        ];
 
         foreach ($saidas as $saida) {
             self::assertStringNotContainsString(self::TOKEN_CONTA, $saida);

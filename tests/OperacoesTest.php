@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Boreal\Tests;
 
+use Boreal\BorealArmazem;
+use Boreal\BorealChama;
 use Boreal\BorealDispara;
 use Boreal\BorealGostei;
 use Boreal\BorealHub;
@@ -18,7 +20,7 @@ use Symfony\Component\VarDumper\Dumper\CliDumper;
 final class OperacoesTest extends TestCase
 {
     private const TOKEN = 'boreal_0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
-    private const CLASSES = ['hub' => BorealHub::class, 'dispara' => BorealDispara::class, 'gostei' => BorealGostei::class, 'vazei' => BorealVazei::class];
+    private const CLASSES = ['hub' => BorealHub::class, 'dispara' => BorealDispara::class, 'gostei' => BorealGostei::class, 'vazei' => BorealVazei::class, 'armazem' => BorealArmazem::class, 'chama' => BorealChama::class];
     private const ITERADORES = ['percorrerContatos', 'percorrerRespostas', 'percorrerClientes'];
 
     /** @return array<string, mixed> */
@@ -35,16 +37,18 @@ final class OperacoesTest extends TestCase
         }
     }
 
-    public function test_contrato_tem_59_operacoes_e_14_com_chave(): void
+    public function test_contrato_tem_131_operacoes_e_54_com_chave(): void
     {
         $operacoes = self::casos()['operacoes'];
         $porApi = [];
         foreach ($operacoes as $caso) {
             $porApi[$caso['api']] = ($porApi[$caso['api']] ?? 0) + 1;
         }
-        self::assertEqualsCanonicalizing(['dispara' => 22, 'hub' => 18, 'vazei' => 16, 'gostei' => 3], $porApi);
-        self::assertCount(59, $operacoes);
-        self::assertCount(14, array_filter($operacoes, static fn (array $c): bool => $c['chave']));
+        self::assertEqualsCanonicalizing(['dispara' => 22, 'hub' => 18, 'vazei' => 16, 'gostei' => 3, 'armazem' => 58, 'chama' => 14], $porApi);
+        self::assertCount(131, $operacoes);
+        self::assertCount(54, array_filter($operacoes, static fn (array $c): bool => $c['chave']));
+        self::assertCount(33, array_filter($operacoes, static fn (array $c): bool => $c['chave'] && $c['api'] === 'armazem'));
+        self::assertCount(7, array_filter($operacoes, static fn (array $c): bool => $c['chave'] && $c['api'] === 'chama'));
     }
 
     public function test_todo_metodo_publico_fora_dos_iteradores_esta_no_contrato(): void

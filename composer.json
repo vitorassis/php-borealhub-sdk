@@ -1,6 +1,6 @@
 {
     "name": "boreal-hub/sdk",
-    "description": "SDK PHP das APIs da Boreal Sistemas: Hub, Dispara, Gostei e Vazei.",
+    "description": "SDK PHP das APIs da Boreal Sistemas: Hub, Dispara, Gostei, Vazei, Armazém e Chama.",
     "type": "library",
     "license": "MIT",
     "require": {

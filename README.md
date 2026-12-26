@@ -1,6 +1,6 @@
 # SDK PHP das APIs Boreal
 
-SDK PHP das APIs da Boreal Sistemas: Hub, Dispara, Gostei e Vazei. Use-o no seu sistema em PHP para enviar mensagens, receber respostas por webhook e operar comandas do Vazei. Clientes usam o token gerado no Hub. Parceiros usam o token de conta e criam licenças para os seus clientes. Tem integração com o Laravel.
+SDK PHP das APIs da Boreal Sistemas: Hub, Dispara, Gostei, Vazei, Armazém e Chama. Use-o no seu sistema em PHP para enviar mensagens, receber respostas por webhook, operar comandas do Vazei, dar baixa no estoque do Armazém e criar negócios no Chama. Clientes usam o token gerado no Hub. Parceiros usam o token de conta e criam licenças para os seus clientes. Tem integração com o Laravel.
 
 ## Requisitos
 
@@ -15,7 +15,7 @@ SDK PHP das APIs da Boreal Sistemas: Hub, Dispara, Gostei e Vazei. Use-o no seu 
 composer require boreal-hub/sdk
 ```
 
-## Quatro clientes, um por API
+## Seis clientes, um por API
 
 | Classe | API | Token de cliente (Hub, Tokens de API) | Token de parceiro |
 |---|---|---|---|
@@ -23,6 +23,8 @@ composer require boreal-hub/sdk
 | `BorealDispara` | Dispara: envios, contatos, respostas, webhook | Aceita, com o Dispara marcado | Token emitido para o usuário da licença |
 | `BorealGostei` | Gostei: unidades e clientes (`listarUnidades`, `exportarClientes`, `importarClientes`) | Aceita, com o Gostei marcado; o plano precisa incluir CRM | Token emitido no Hub para a licença |
 | `BorealVazei` | Vazei: loja, comandas, lançamentos, cobranças | Aceita, com o Vazei marcado | Token da loja, emitido pelo Hub |
+| `BorealArmazem` | Armazém: produtos, saldos, baixas, entradas de nota, ajustes, inventários | Aceita, com o Armazém marcado e as capacidades da operação (veja [Armazém](#armazém)) | Token emitido no Hub para a licença |
+| `BorealChama` | Chama: contatos, empresas, fluxos e negócios | Aceita, com o Chama marcado, só no plano Integrador (veja [Chama](#chama)) | Token emitido no Hub para a licença |
 
 O token de conta vale para todas as licenças da conta. Os tokens do usuário (Dispara), da licença (Gostei) e da loja (Vazei) valem para uma licença ou uma loja só. Por isso, com várias licenças ou lojas, crie um cliente por token.
 
@@ -157,6 +159,8 @@ $boreal = app(Boreal::class);
 $hub = $boreal->hub();                      // usa BOREAL_TOKEN_CONTA
 $dispara = $boreal->dispara($tokenDoUsuario);
 $vazei = $boreal->vazei($tokenDaLoja);
+$armazem = $boreal->armazem($tokenArmazem);
+$chama = $boreal->chama($tokenChama);
 $gostei = $boreal->gostei($tokenDaLicenca);
 ```
 
@@ -313,7 +317,107 @@ O arquivo `exemplos/parceiro.php` tem as mesmas chamadas como funções. Elas pe
 - `cliente_nome` pode ser o e-mail, quando a pessoa não informou nome. Trate como dado pessoal.
 - `comandas` não pagina: devolve o histórico inteiro da loja. Filtre por `status`.
 
+## Armazém
+
+O Armazém controla o estoque. Cada operação exige uma capacidade do token, marcada no Hub em **Tokens de API**, no sistema Armazém:
+
+| Capacidade (nome no Hub) | Nome na API | O que libera |
+|---|---|---|
+| Ver estoque | `armazem_ver` | Lojas, locais, fornecedores, produtos (inclusive a ficha, grupos, motivos e busca de lote), saldo, movimentos, entradas, etiquetas e sincronização de saldos |
+| Movimentar estoque | `armazem_movimentar` | Baixas e estornos, ajustes, transferências, inventários e produções (inclusive a leitura deles), bloqueio e liberação de lote, e entrada e baixa pela etiqueta |
+| Gerir catálogo | `armazem_gerir_catalogo` | Produtos, receitas e cadastros (fornecedores e as outras entidades) |
+| Gerir notas fiscais | `armazem_gerir_notas` | Entradas de nota (salvar, integrar, desfazer, ignorar, excluir, transferir) e geração de etiquetas |
+| Imprimir etiquetas | `armazem_imprimir_etiquetas` | Remessas e etiquetas |
+
+Sem a capacidade, a API responde `403`.
+
+```php
+use Boreal\BorealArmazem;
+
+$armazem = new BorealArmazem(token: $tokenArmazem);
+
+// Produtos, 100 por página: pare quando já passou do total.
+$produtos = [];
+for ($pagina = 1; ; $pagina++) {
+    $r = $armazem->produtos(['pagina' => $pagina]);
+    array_push($produtos, ...$r['itens']);
+    if ($pagina * 100 >= $r['total']) {
+        break;
+    }
+}
+
+// Baixa de 1,5 unidade. O identificador é o seu número de pedido. A chave é gerada uma vez e guardada com o pedido.
+$baixa = $armazem->baixaRegistrar([
+    'identificador' => 'pedido-1234',
+    'localId' => '<id do local>',
+    'itens' => [['produtoId' => $produtos[0]['id'], 'quantidade' => 1.5]],
+], novoUuid());
+echo $baixa['baixaId'] . ' ' . $baixa['identificador'];
+
+// Saldos alterados desde o último cursor. Guarde o cursor no seu banco a cada página.
+$cursor = 0; // na primeira vez; depois, o último cursor guardado
+do {
+    $pagina = $armazem->sincronizacaoSaldos(['estabelecimentoId' => '<id do estabelecimento>', 'cursor' => $cursor, 'limite' => 100]);
+    // aplique $pagina['itens'] ao seu estoque
+    $cursor = $pagina['cursor'];
+} while ($pagina['temMais']);
+```
+
+`novoUuid()` é a função de [Chaves de idempotência](#chaves-de-idempotência).
+
+Regras que você precisa conhecer:
+
+- A chave de idempotência precisa ser UUID, como `novoUuid()`. Sem UUID, a API responde `400` (`Informe Idempotency-Key no formato UUID.`). O SDK não confere o formato; ele só recusa chave vazia, só com espaços ou fora do ASCII visível.
+- Mesma chave com o mesmo corpo: a API devolve o resultado da primeira vez e não repete o efeito. Mesma chave com outro corpo: `409` (`A chave de idempotência já foi usada com outro conteúdo`).
+- Páginas: lojas, locais, fornecedores e produtos têm 100 por página; saldo, saldo por lote, movimentos e entradas têm 50; baixas têm até 50 (menos de 50 é a última). O tamanho da página depende da lista. Pare quando `pagina * tamanho >= total`, com o tamanho da lista. Inventários mostram só os 50 mais recentes, e produções só as 30 mais recentes, sem paginação.
+- Sincronização de saldos: `limite` de 1 a 100 (padrão 100). Avance com o `cursor` devolvido até `temMais` ser falso, e guarde o último cursor.
+- Quantidades aceitam fração (`1.5`): precisam ser positivas.
+- Salvar substitui o que você omitir. Em `produtoSalvar`, `lojas` é obrigatório, com ao menos uma loja: na alteração, só as lojas enviadas mudam, e as embalagens omitidas são apagadas. Em `cadastroSalvar`, o campo omitido fica vazio; em fornecedor, `tipos` omitido vira só FORNECEDOR, e quem também era cliente perde CLIENTE: envie `tipos` para manter. Em `entradaSalvar`, o campo omitido volta ao vazio e os itens omitidos são removidos. Para mudar um campo, leia antes e reenvie o resto.
+
+## Chama
+
+O Chama é o CRM: contatos, empresas, fluxos e negócios. A API do Chama só funciona com o **plano Integrador** (e com a licença de sócio). Em outro plano, cada chamada responde `403`, mesmo com o token certo e as capacidades marcadas.
+
+As capacidades do token, no sistema Chama:
+
+| Capacidade (nome no Hub) | Nome na API | O que libera |
+|---|---|---|
+| Ver atendimentos | `chama_ver` | Leitura de contatos, empresas, fluxos e negócios |
+| Gerir contatos | `chama_gerir_contatos` | Criar e editar contatos e empresas |
+| Gerir negócios | `chama_gerir_negocios` | Criar negócios, mudar de etapa e marcar como ganho ou perdido |
+
+```php
+use Boreal\BorealChama;
+
+$chama = new BorealChama(token: $tokenChama);
+
+// Procura pelo nome; se não achar, cadastra.
+$busca = $chama->contatos(['busca' => 'Maria Souza']);
+$contatoId = $busca['itens'][0]['id'] ?? null;
+if ($contatoId === null) {
+    $contatoId = $chama->contatoCriar(['nome' => 'Maria Souza'], novoUuid())['id'];
+}
+
+// Negócio na primeira etapa do primeiro fluxo.
+$fluxo = $chama->fluxos()['fluxos'][0];
+$negocio = $chama->negocioCriar([
+    'nome' => 'Plano anual',
+    'fluxoId' => $fluxo['id'],
+    'etapaId' => $fluxo['etapas'][0]['id'],
+    'contatoId' => $contatoId,
+], novoUuid());
+echo $negocio['id'];
+```
+
+Regras que você precisa conhecer:
+
+- A chave de idempotência segue as mesmas regras do Armazém: UUID, e a mesma chave com outro corpo responde `409`.
+- Contatos e empresas têm 100 por página, com `total`. `busca` aceita até 100 caracteres.
+- `contatoEditar` substitui o cadastro: campo omitido fica vazio.
+
 ## Chaves de idempotência
+
+Armazém e Chama exigem UUID (veja as regras em [Armazém](#armazém) e [Chama](#chama)). Nas outras APIs, a chave é um texto livre dentro das regras abaixo.
 
 A chave de idempotência precisa ser ASCII imprimível (de 0x20 a 0x7E) e ter ao menos um caractere que não seja espaço. Chave vazia, só com espaços, com acento ou com controle é recusada antes de qualquer envio.
 
@@ -437,6 +541,8 @@ foreach ($dispara->percorrerRespostas(['limite' => 100]) as $resposta) {
 ```
 
 - Em 429, os iteradores esperam o tempo que a API pede em `Retry-After` (`tentarDeNovoEm`), ou 60 segundos quando ela não informa, e pedem a mesma página de novo, até duas vezes seguidas. Use-os em job ou comando, não em requisição web.
+
+Armazém e Chama têm páginas por número e `total`, sem iterador. Armazém: 100 por página em lojas, locais, fornecedores e produtos; 50 em saldo, saldo por lote, movimentos e entradas; baixas até 50 (menos de 50 é a última). O tamanho da página depende da lista. Chama: 100 por página em contatos e empresas. Sincronização de saldos avança por `cursor` até `temMais` ser falso.
 
 ## Ambiente
 

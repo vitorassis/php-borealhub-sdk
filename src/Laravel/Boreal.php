@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Boreal\Laravel;
 
+use Boreal\BorealArmazem;
+use Boreal\BorealChama;
 use Boreal\BorealDispara;
 use Boreal\BorealGostei;
 use Boreal\BorealHub;
@@ -37,6 +39,16 @@ final class Boreal
         }
 
         return new BorealHub($token, ambiente: $this->ambiente, transporte: $this->transporte);
+    }
+
+    public function armazem(#[\SensitiveParameter] string $token): BorealArmazem
+    {
+        return new BorealArmazem($token, ambiente: $this->ambiente, transporte: $this->transporte);
+    }
+
+    public function chama(#[\SensitiveParameter] string $token): BorealChama
+    {
+        return new BorealChama($token, ambiente: $this->ambiente, transporte: $this->transporte);
     }
 
     public function dispara(#[\SensitiveParameter] string $token): BorealDispara
