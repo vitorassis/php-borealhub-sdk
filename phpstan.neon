@@ -1,0 +1,9 @@
+parameters:
+    level: max
+    paths:
+        - src
+        - exemplos
+    ignoreErrors:
+        -
+            identifier: return.type
+            path: src/Gerado

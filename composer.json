@@ -1,0 +1,43 @@
+{
+    "name": "boreal-hub/sdk",
+    "description": "SDK PHP das APIs da Boreal Sistemas: Hub, Dispara, Gostei e Vazei.",
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "php": "^8.3",
+        "ext-curl": "*",
+        "ext-json": "*"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^11.5 || ^12",
+        "phpstan/phpstan": "^2",
+        "orchestra/testbench": "^10 || ^11"
+    },
+    "conflict": {
+        "laravel/framework": "<12"
+    },
+    "autoload": {
+        "psr-4": {
+            "Boreal\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Boreal\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit",
+        "analisar": "phpstan analyse"
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Boreal\\Laravel\\BorealServiceProvider"
+            ]
+        }
+    }
+}
