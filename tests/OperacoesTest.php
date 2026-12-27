@@ -37,16 +37,16 @@ final class OperacoesTest extends TestCase
         }
     }
 
-    public function test_contrato_tem_131_operacoes_e_54_com_chave(): void
+    public function test_contrato_tem_135_operacoes_e_56_com_chave(): void
     {
         $operacoes = self::casos()['operacoes'];
         $porApi = [];
         foreach ($operacoes as $caso) {
             $porApi[$caso['api']] = ($porApi[$caso['api']] ?? 0) + 1;
         }
-        self::assertEqualsCanonicalizing(['dispara' => 22, 'hub' => 18, 'vazei' => 16, 'gostei' => 3, 'armazem' => 58, 'chama' => 14], $porApi);
-        self::assertCount(131, $operacoes);
-        self::assertCount(54, array_filter($operacoes, static fn (array $c): bool => $c['chave']));
+        self::assertEqualsCanonicalizing(['dispara' => 22, 'hub' => 18, 'vazei' => 20, 'gostei' => 3, 'armazem' => 58, 'chama' => 14], $porApi);
+        self::assertCount(135, $operacoes);
+        self::assertCount(56, array_filter($operacoes, static fn (array $c): bool => $c['chave']));
         self::assertCount(33, array_filter($operacoes, static fn (array $c): bool => $c['chave'] && $c['api'] === 'armazem'));
         self::assertCount(7, array_filter($operacoes, static fn (array $c): bool => $c['chave'] && $c['api'] === 'chama'));
     }

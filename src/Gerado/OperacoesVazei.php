@@ -48,9 +48,9 @@ abstract class OperacoesVazei
     }
 
     /**
-     * Abre a comanda com o código do QR que o cliente mostra (vale uma vez, por 10 min)
+     * Abre a comanda com o código do QR que o cliente mostra (vale uma vez, por 10 min) e, se quiser, já com o rótulo interno
      *
-     * @param array{codigo: string} $dados
+     * @param array{codigo: string, rotulo?: string} $dados
      * @return array{id: string}
      */
     public function comandaAbrir(#[\SensitiveParameter] array $dados, string $chaveIdempotencia): array
@@ -69,7 +69,49 @@ abstract class OperacoesVazei
     }
 
     /**
-     * Rótulo interno (ex.: mesa 6). O cliente não vê. Vazio apaga
+     * Busca as comandas da loja pelo CPF do cliente; só acha quem cadastrou o CPF no Vazei. Não pede Idempotency-Key. Até 120 buscas por loja a cada 10 min
+     *
+     * @param array{cpf: string, status?: 'aberta'|'fechada'} $dados
+     * @return list<array{id: string, status: 'aberta'|'fechada', rotulo: string|null, aberta_em: string, fechada_em: string|null, motivo_fechamento: 'cliente'|'caixa'|'inatividade'|'localizacao'|null, cliente_nome: string|null, cliente_score: array{faixa: 'novo'|'bom'|'atencao'|'risco', score: int|null, pagas_em_dia: int, pagas_com_atraso: int, recusas: int, calotes: int, pix_vencidos: int, sem_sai: int}, total_centavos: int, dinheiro_pedido_em: string|null, mesa_pessoas: int, cobranca_status: 'pendente'|'paga'|'recusada'|'estornada'|'contestada'|null, cobranca: array{id: string, forma: 'pix'|'credito'|'parcelado'|'dinheiro'|'vale', bandeira_vale: string|null, parcelas: int, taxa_bp: int, taxa_antecipada_bp: int, taxa_centavos: int, recusas: int, desconto_centavos: int, antecipada: bool, recebe_em: string|null}|null}>
+     */
+    public function comandaBuscar(#[\SensitiveParameter] array $dados): array
+    {
+        return $this->http->json(operacao: 'comandaBuscar', metodo: 'POST', caminho: '/v1/comandas/buscar', corpo: $dados);
+    }
+
+    /**
+     * Pede ao cliente, pelo CPF, autorização para abrir a comanda. Vale 3 min; repetir cancela a anterior. A resposta é igual para CPF sem cadastro. Até 5 por CPF e 60 por loja a cada 10 min
+     *
+     * @param array{cpf: string, rotulo?: string} $dados
+     * @return array{id: string, status: 'pendente'|'autorizada'|'recusada'|'expirada'|'cancelada', expira_em: string, automatica: bool, comanda_id: string|null}
+     */
+    public function solicitacaoCriar(#[\SensitiveParameter] array $dados, string $chaveIdempotencia): array
+    {
+        return $this->http->json(operacao: 'solicitacaoCriar', metodo: 'POST', caminho: '/v1/comandas/solicitacoes', corpo: $dados, chaveIdempotencia: $chaveIdempotencia);
+    }
+
+    /**
+     * Situação da solicitação. Consulte a cada 3 s e não libere consumo enquanto estiver pendente
+     *
+     * @return array{id: string, status: 'pendente'|'autorizada'|'recusada'|'expirada'|'cancelada', expira_em: string, automatica: bool, comanda_id: string|null}
+     */
+    public function solicitacao(string $id): array
+    {
+        return $this->http->json(operacao: 'solicitacao', metodo: 'GET', caminho: '/v1/comandas/solicitacoes/{id}', ids: ['id' => $id]);
+    }
+
+    /**
+     * Cancela a solicitação pendente; se já foi respondida, devolve a situação atual
+     *
+     * @return array{id: string, status: 'pendente'|'autorizada'|'recusada'|'expirada'|'cancelada', expira_em: string, automatica: bool, comanda_id: string|null}
+     */
+    public function solicitacaoCancelar(string $id, string $chaveIdempotencia): array
+    {
+        return $this->http->json(operacao: 'solicitacaoCancelar', metodo: 'POST', caminho: '/v1/comandas/solicitacoes/{id}/cancelar', ids: ['id' => $id], chaveIdempotencia: $chaveIdempotencia);
+    }
+
+    /**
+     * Troca o rótulo interno. O cliente não vê. Vazio apaga
      *
      * @param array{rotulo: string} $dados
      * @return array{id: string}

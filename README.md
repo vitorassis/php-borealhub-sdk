@@ -295,7 +295,7 @@ $vazei = new BorealVazei(token: $tokenLoja);
 
 // Cada chamada pede a chave ao registro. A mesma operação e a mesma referência devolvem a mesma chave.
 $chaveAbrir = $registro->chavePara('comandaAbrir', $referenciaComanda);
-$comanda = $vazei->comandaAbrir(['codigo' => $codigoDoQr], chaveIdempotencia: $chaveAbrir);
+$comanda = $vazei->comandaAbrir(['codigo' => $codigoDoQr, 'rotulo' => 'camisa azul'], chaveIdempotencia: $chaveAbrir);
 
 $chaveLancar = $registro->chavePara('lancamentoCriar', $referenciaItem);
 $vazei->lancamentoCriar(
@@ -312,10 +312,31 @@ $vazei->comandaFechar($comanda['id'], chaveIdempotencia: $chaveFechar);
 
 O arquivo `exemplos/parceiro.php` tem as mesmas chamadas como funções. Elas pedem a chave ao `RegistroDeChaves`, que a devolve igual para a mesma operação e referência.
 
-- `comandaAbrir` usa o código do QR que o cliente mostra. Ele vale uma vez, por 10 minutos.
+- `comandaAbrir` usa o código do QR que o cliente mostra. Ele vale uma vez, por 10 minutos. `rotulo` é opcional: um texto livre para a equipe achar a comanda. O cliente não vê.
 - `comandaFechar` cobra o cartão salvo do cliente. Antes de fechar comandas em homologação, confirme com a Boreal que a cobrança está em modo de teste.
 - `cliente_nome` pode ser o e-mail, quando a pessoa não informou nome. Trate como dado pessoal.
 - `comandas` não pagina: devolve o histórico inteiro da loja. Filtre por `status`.
+
+Sem o QR, peça a autorização pelo CPF. O cliente responde no site do Vazei em até 3 minutos:
+
+```php
+$chaveSolicitar = $registro->chavePara('solicitacaoCriar', $referenciaComanda);
+$solicitacao = $vazei->solicitacaoCriar(['cpf' => $cpfDoCliente, 'rotulo' => 'camisa azul'], chaveIdempotencia: $chaveSolicitar);
+while ($solicitacao['status'] === 'pendente') {
+    sleep(3);
+    $solicitacao = $vazei->solicitacao($solicitacao['id']);
+}
+if ($solicitacao['status'] !== 'autorizada') {
+    throw new RuntimeException('Não autorizado: peça o QR ou cobre agora');
+}
+
+$abertas = $vazei->comandaBuscar(['cpf' => $cpfDoCliente, 'status' => 'aberta']);
+```
+
+- Só `autorizada` libera o consumo. A resposta é a mesma para CPF sem cadastro, e a solicitação expira.
+- Repetir `solicitacaoCriar` para o mesmo CPF, com outra chave, cancela a anterior. `solicitacaoCancelar` desiste.
+- Limites: 5 solicitações por CPF e 60 por loja a cada 10 minutos; `comandaBuscar`, 120 por loja a cada 10 minutos. Acima disso, 429.
+- `comandaBuscar` só acha quem cadastrou o CPF no Vazei. O CPF vai no corpo, nunca na URL.
 
 ## Armazém
 
