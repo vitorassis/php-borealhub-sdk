@@ -144,7 +144,7 @@ abstract class OperacoesHub
      * Faturamento por licença no mês
      *
      * @param array{periodo: string} $consulta
-     * @return list<array{licenca_id: string, tipo: 'CONEXAO'|'ENVIO', quantidade: int, total_centavos: int}>
+     * @return list<array{licenca_id: string, tipo: 'CONEXAO'|'ENVIO'|'PLANO', quantidade: int, total_centavos: int}>
      */
     public function lerFaturamentoDoParceiro(#[\SensitiveParameter] array $consulta): array
     {

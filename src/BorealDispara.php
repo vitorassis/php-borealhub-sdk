@@ -46,7 +46,7 @@ final class BorealDispara extends OperacoesDispara
     /**
      * Todas as respostas recebidas, página a página. `apos` inicial vale na primeira página.
      *
-     * @param array{apos?: int, limite?: int} $consulta
+     * @param array{apos?: int, limite?: int, setor?: string} $consulta
      *
      * @return \Generator<int, RespostaRecebida>
      *

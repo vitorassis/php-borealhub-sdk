@@ -275,6 +275,25 @@ if ($evento['evento'] === 'canal_em_espera' && $evento['proximo_canal'] !== null
 
 Sem próximo canal (`proximo_canal` nulo), não há o que passar: decida o que fazer com o pedido.
 
+## Setores do Dispara
+
+Um número de WhatsApp pode estar em um ou mais setores, como Comercial e Suporte. Sem informar setor, vale o Comercial, então o código que já existe não muda. Outros setores dependem de liberação pela Boreal: sem ela, a API responde `400`.
+
+Os métodos de setor e os campos `setor` e `setores` existem a partir da versão 0.4.0 do SDK.
+
+```php
+$setores = $dispara->listarSetores()['setores']; // o Comercial vem primeiro
+$dispara->solicitarEnvio(
+    ['canais' => ['whatsapp'], 'mensagem' => 'pedido-pronto', 'contatos' => [$contatoId], 'setor' => 'suporte'],
+    'suporte:pedido-123',
+);
+```
+
+- `setor` é o código (`suporte`), não o nome exibido. Sem ele, o envio sai pelo Comercial.
+- Trocar os setores de um número é `definirSetoresConexao($id, ['setores' => ['comercial', 'suporte']])`. Se o setor já tem outro número geral, a API responde `409` com `codigo` `setor_ocupado`, e o conjunto anterior fica como estava: `catch (BorealErro $erro) { if ($erro->codigo === 'setor_ocupado') { ... } }`.
+- `definirWebhook` sem `setores` mantém a lista atual. O SDK não manda o campo quando você não o informa.
+- Os eventos trazem `setores`: `$evento['mensagem']['setores']` em `mensagem_recebida` e `$evento['setores']` em `canal_em_espera`. A API sempre envia a chave, então leia direto. Só um evento gravado antes de a API enviar setores chega sem ela: nesse caso confira com `array_key_exists` antes de ler.
+
 ## Comanda do Vazei
 
 Cada operação pede uma permissão do perfil de quem gerou o token. Sem ela, a API responde `403`:

@@ -11,8 +11,8 @@ use Boreal\Http;
 /**
  * @internal Use Boreal\BorealDispara.
  * @phpstan-type Contato array{id: string, nome: string, email: string|null, telefone: string|null, referencia_externa: string|null, origem: 'dispara'|'gostei', unidade: array{id: string, nome: string}|null, consentimentos: array<string, bool>}
- * @phpstan-type RespostaRecebida array{id: string, tipo: 'texto'|'imagem'|'video'|'audio'|'figurinha'|'documento', canal: string, recebida_em: string, remetente: string, texto: string|null, nome_arquivo: string|null, texto_editado: string|null, editada_em: string|null, apagada_em: string|null, midia: array{tipo_mime: string}|null, citacao: array{id: string, origem: 'enviada'|'recebida'}|null, contato: array{id: string, referencia_externa: string|null, nome: string, telefone: string|null, email: string|null}|null, conexao: array{id: string, vendedor_externo_id: string|null}|null, solicitacao_id: string|null, seq: int, contato_id: string|null, entrega_id: string|null, conteudo: string}
- * @phpstan-type EventoDispara array{id: string, evento: 'canal_em_espera', criado_em: string, licenca_id: string, solicitacao: string, proximo_canal: string|null}|array{id: string, evento: 'mensagem_recebida', criado_em: string, licenca_id: string, mensagem: array{id: string, tipo: 'texto'|'imagem'|'video'|'audio'|'figurinha'|'documento', canal: string, recebida_em: string, remetente: string, texto: string|null, nome_arquivo: string|null, texto_editado: string|null, editada_em: string|null, apagada_em: string|null, midia: array{tipo_mime: string, url: string, expira_em: string}|null, citacao: array{id: string, origem: 'enviada'|'recebida'}|null, contato: array{id: string, referencia_externa: string|null, nome: string, telefone: string|null, email: string|null}|null, conexao: array{id: string, vendedor_externo_id: string|null}|null, solicitacao_id: string|null}|array{id: string, tipo: 'reacao', canal: 'whatsapp', recebida_em: string, emoji: string|null, alvo: array{id: string, origem: 'enviada'|'recebida'}, contato: array{id: string, referencia_externa: string|null, nome: string, telefone: string|null, email: string|null}|null, conexao: array{id: string, vendedor_externo_id: string|null}|null, solicitacao_id: string|null}|array{id: string, tipo: 'edicao'|'apagada', canal: string, recebida_em: string, texto: string|null, alvo: array{id: string, origem: 'enviada'|'recebida'}, contato: array{id: string, referencia_externa: string|null, nome: string, telefone: string|null, email: string|null}|null, conexao: array{id: string, vendedor_externo_id: string|null}|null, solicitacao_id: string|null}}
+ * @phpstan-type RespostaRecebida array{id: string, tipo: 'texto'|'imagem'|'video'|'audio'|'figurinha'|'documento', canal: string, recebida_em: string, remetente: string, texto: string|null, nome_arquivo: string|null, texto_editado: string|null, editada_em: string|null, apagada_em: string|null, midia: array{tipo_mime: string}|null, citacao: array{id: string, origem: 'enviada'|'recebida'}|null, setores: list<string>, contato: array{id: string, referencia_externa: string|null, nome: string, telefone: string|null, email: string|null}|null, conexao: array{id: string, vendedor_externo_id: string|null}|null, solicitacao_id: string|null, seq: int, contato_id: string|null, entrega_id: string|null, conteudo: string}
+ * @phpstan-type EventoDispara array{id: string, evento: 'canal_em_espera', criado_em: string, licenca_id: string, solicitacao: string, setores: list<string>, proximo_canal: string|null}|array{id: string, evento: 'mensagem_recebida', criado_em: string, licenca_id: string, mensagem: array{id: string, tipo: 'texto'|'imagem'|'video'|'audio'|'figurinha'|'documento', canal: string, recebida_em: string, remetente: string, texto: string|null, nome_arquivo: string|null, texto_editado: string|null, editada_em: string|null, apagada_em: string|null, midia: array{tipo_mime: string, url: string, expira_em: string}|null, citacao: array{id: string, origem: 'enviada'|'recebida'}|null, setores: list<string>, contato: array{id: string, referencia_externa: string|null, nome: string, telefone: string|null, email: string|null}|null, conexao: array{id: string, vendedor_externo_id: string|null}|null, solicitacao_id: string|null}|array{id: string, tipo: 'reacao', canal: 'whatsapp', recebida_em: string, emoji: string|null, alvo: array{id: string, origem: 'enviada'|'recebida'}, setores: list<string>, contato: array{id: string, referencia_externa: string|null, nome: string, telefone: string|null, email: string|null}|null, conexao: array{id: string, vendedor_externo_id: string|null}|null, solicitacao_id: string|null}|array{id: string, tipo: 'edicao'|'apagada', canal: string, recebida_em: string, texto: string|null, alvo: array{id: string, origem: 'enviada'|'recebida'}, setores: list<string>, contato: array{id: string, referencia_externa: string|null, nome: string, telefone: string|null, email: string|null}|null, conexao: array{id: string, vendedor_externo_id: string|null}|null, solicitacao_id: string|null}}
  */
 abstract class OperacoesDispara
 {
@@ -42,9 +42,19 @@ abstract class OperacoesDispara
     }
 
     /**
+     * Listar os setores que a licença usa
+     *
+     * @return array{setores: list<array{codigo: string, nome: string}>}
+     */
+    public function listarSetores(): array
+    {
+        return $this->http->json(operacao: 'listarSetores', metodo: 'GET', caminho: '/v1/setores');
+    }
+
+    /**
      * Solicitar envio a contatos da licença
      *
-     * @param array{canais: list<string>, mensagem?: string, contatos: list<string>, agendar_para?: string, dados?: array<string, mixed>} $dados
+     * @param array{canais: list<string>, mensagem?: string, contatos: list<string>, agendar_para?: string, setor?: string, dados?: array<string, mixed>} $dados
      * @return array{id: string}
      */
     public function solicitarEnvio(#[\SensitiveParameter] array $dados, string $chaveIdempotencia): array
@@ -55,7 +65,7 @@ abstract class OperacoesDispara
     /**
      * Consultar solicitação e contagem de entregas por situação
      *
-     * @return array{id: string, situacao: 'pendente'|'processando'|'concluida'|'falhou'|'cancelada', canal: string, motivo: string|null, agendar_para: string|null, criada_em: string, cancelada_em: string|null, aguardando_saude: bool, proximo_canal: string|null, entregas: array<string, int>}
+     * @return array{id: string, situacao: 'pendente'|'processando'|'concluida'|'falhou'|'cancelada', canal: string, motivo: string|null, agendar_para: string|null, criada_em: string, cancelada_em: string|null, setor: string, aguardando_saude: bool, proximo_canal: string|null, entregas: array<string, int>}
      */
     public function consultarSolicitacao(string $id): array
     {
@@ -95,7 +105,7 @@ abstract class OperacoesDispara
     /**
      * Conectar número de WhatsApp por QR Code
      *
-     * @param array{aceito: bool, idade_meses: int} $dados
+     * @param array{setor?: string, aceito: bool, idade_meses: int} $dados
      * @return array{id: string, qr: string|null}
      */
     public function conectarWhatsapp(#[\SensitiveParameter] array $dados): array
@@ -106,7 +116,7 @@ abstract class OperacoesDispara
     /**
      * Status da conexão: sucesso, falha, QR atualizado ou aguardando
      *
-     * @return array{id: string, resultado: 'sucesso'|'falha'|'qr'|'aguardando', qr: string|null}
+     * @return array{id: string, resultado: 'sucesso'|'falha'|'qr'|'aguardando', qr: string|null, setores: list<string>}
      */
     public function consultarConexaoWhatsapp(string $id): array
     {
@@ -134,6 +144,17 @@ abstract class OperacoesDispara
     }
 
     /**
+     * Trocar os setores do número
+     *
+     * @param array{setores: list<string>} $dados
+     * @return array{id: string, setores: list<string>}
+     */
+    public function definirSetoresConexao(string $id, #[\SensitiveParameter] array $dados): array
+    {
+        return $this->http->json(operacao: 'definirSetoresConexao', metodo: 'PUT', caminho: '/v1/conexao/whatsapp/{id}/setores', ids: ['id' => $id], corpo: $dados);
+    }
+
+    /**
      * Liberar o envio do número por 24 horas, no vermelho
      *
      * @param array{confirmo_risco_de_restricao: bool} $dados
@@ -147,11 +168,12 @@ abstract class OperacoesDispara
     /**
      * Cota diária de envio por número
      *
-     * @return array{hoje: string, conexoes: list<array{id: string, tipo: 'master'|'proprio', estado: 'aguardando'|'conectada'|'desconectada', idade_numero: 'ate_3_meses'|'ate_1_ano'|'ate_3_anos'|'mais_3_anos'|null, teto_diario: int, teto_maximo: int, enviadas_hoje: int, restantes_hoje: int, saude: array{faixa: 'verde'|'amarelo'|'vermelho', sem_resposta: int, limite_sem_resposta: int, taxa_resposta: int|float|null, liberado_ate: string|null, freio_ativo: bool}}>}
+     * @param array{setor?: string} $consulta
+     * @return array{hoje: string, conexoes: list<array{id: string, setores: list<string>, tipo: 'master'|'proprio', estado: 'aguardando'|'conectada'|'desconectada', idade_numero: 'ate_3_meses'|'ate_1_ano'|'ate_3_anos'|'mais_3_anos'|null, teto_diario: int, teto_maximo: int, enviadas_hoje: int, restantes_hoje: int, saude: array{faixa: 'verde'|'amarelo'|'vermelho', sem_resposta: int, limite_sem_resposta: int, taxa_resposta: int|float|null, liberado_ate: string|null, freio_ativo: bool}}>}
      */
-    public function consultarCotaDiaria(): array
+    public function consultarCotaDiaria(#[\SensitiveParameter] array $consulta = []): array
     {
-        return $this->http->json(operacao: 'consultarCotaDiaria', metodo: 'GET', caminho: '/v1/cota/diaria');
+        return $this->http->json(operacao: 'consultarCotaDiaria', metodo: 'GET', caminho: '/v1/cota/diaria', consulta: $consulta);
     }
 
     /**
@@ -201,7 +223,7 @@ abstract class OperacoesDispara
     /**
      * Listar respostas recebidas dos clientes
      *
-     * @param array{apos?: int, limite?: int} $consulta
+     * @param array{apos?: int, limite?: int, setor?: string} $consulta
      * @return array{respostas: list<RespostaRecebida>, proximo_cursor: int|null}
      */
     public function listarRespostas(#[\SensitiveParameter] array $consulta = []): array
@@ -222,8 +244,8 @@ abstract class OperacoesDispara
     /**
      * Definir a URL do webhook mensagem_recebida da licença
      *
-     * @param array{url: string, segredo: string} $dados
-     * @return array{url: string, atualizado_em: string}
+     * @param array{setores?: list<string>, url: string, segredo: string} $dados
+     * @return array{url: string, atualizado_em: string, setores: list<string>}
      */
     public function definirWebhook(#[\SensitiveParameter] array $dados): array
     {
@@ -233,7 +255,7 @@ abstract class OperacoesDispara
     /**
      * Consultar o webhook da licença
      *
-     * @return array{url: string, atualizado_em: string, pendentes: int, descartados_7d: int}
+     * @return array{url: string, atualizado_em: string, setores: list<string>, pendentes: int, descartados_7d: int}
      */
     public function consultarWebhook(): array
     {
